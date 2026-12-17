@@ -1,0 +1,56 @@
+# NASA Earthdata login required (see https://urs.earthdata.nasa.gov/users/new).
+# One-time setup:
+#   echo "machine urs.earthdata.nasa.gov login USER password PASS" >> ~/.netrc && chmod 600 ~/.netrc
+# Then download every selected tile:
+for u in \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N38E126.SRTMGL1.hgt/N38E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N38E127.SRTMGL1.hgt/N38E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N38E128.SRTMGL1.hgt/N38E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E124.SRTMGL1.hgt/N37E124.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E125.SRTMGL1.hgt/N37E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E126.SRTMGL1.hgt/N37E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E127.SRTMGL1.hgt/N37E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E128.SRTMGL1.hgt/N37E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E129.SRTMGL1.hgt/N37E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E130.SRTMGL1.hgt/N37E130.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N37E131.SRTMGL1.hgt/N37E131.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N36E125.SRTMGL1.hgt/N36E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N36E126.SRTMGL1.hgt/N36E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N36E127.SRTMGL1.hgt/N36E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N36E128.SRTMGL1.hgt/N36E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N36E129.SRTMGL1.hgt/N36E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N35E125.SRTMGL1.hgt/N35E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N35E126.SRTMGL1.hgt/N35E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N35E127.SRTMGL1.hgt/N35E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N35E128.SRTMGL1.hgt/N35E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N35E129.SRTMGL1.hgt/N35E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N34E128.SRTMGL1.hgt/N34E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N34E127.SRTMGL1.hgt/N34E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N34E126.SRTMGL1.hgt/N34E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N34E125.SRTMGL1.hgt/N34E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N33E126.SRTMGL1.hgt/N33E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N38E125.SRTMGL1.hgt/N38E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N38E124.SRTMGL1.hgt/N38E124.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N39E124.SRTMGL1.hgt/N39E124.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N39E125.SRTMGL1.hgt/N39E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N39E126.SRTMGL1.hgt/N39E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N39E127.SRTMGL1.hgt/N39E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N39E128.SRTMGL1.hgt/N39E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N40E124.SRTMGL1.hgt/N40E124.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N40E125.SRTMGL1.hgt/N40E125.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N40E126.SRTMGL1.hgt/N40E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N40E127.SRTMGL1.hgt/N40E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N40E128.SRTMGL1.hgt/N40E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N40E129.SRTMGL1.hgt/N40E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N41E126.SRTMGL1.hgt/N41E126.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N41E127.SRTMGL1.hgt/N41E127.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N41E128.SRTMGL1.hgt/N41E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N41E129.SRTMGL1.hgt/N41E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N42E128.SRTMGL1.hgt/N42E128.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N42E129.SRTMGL1.hgt/N42E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N42E130.SRTMGL1.hgt/N42E130.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N43E129.SRTMGL1.hgt/N43E129.SRTMGL1.hgt.zip \
+  https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N43E130.SRTMGL1.hgt/N43E130.SRTMGL1.hgt.zip
+do
+  curl -n -L -c ~/.urs_cookies -b ~/.urs_cookies -O "$u"
+done
