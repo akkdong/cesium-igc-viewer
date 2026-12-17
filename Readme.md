@@ -30,9 +30,13 @@ CIV를 빌드하기 위해서는 cesium-native (Cesium Platform을 위한 C++ Li
 
     git clone https://github.com/CesiumGS/cesium-native ./
 
-    cmake -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%/scripts/buildsystems/vcpkg.cmake" --install cesium-install
+    cmake -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%/scripts/buildsystems/vcpkg.cmake" -DCMAKE_INSTALL_PREFIX=../cesium-install
     cmake --build build --config Release
-    cmake --install build
+    cmake --install build --config Release
+
+    or
+
+    cmake --install build --config Relelase --prefix /path/to/install
 
 
 ### Viewer
