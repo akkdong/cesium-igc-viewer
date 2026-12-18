@@ -64,6 +64,7 @@ bool loadViewerSettings(const fs::path& filePath, ViewerSettings& outSettings) {
     s.showReferenceGlobe = readBool(doc, "showReferenceGlobe", s.showReferenceGlobe);
     s.showIgcTrack = readBool(doc, "showIgcTrack", s.showIgcTrack);
     s.showTrackCurtain = readBool(doc, "showTrackCurtain", s.showTrackCurtain);
+    s.showGliderDropLine = readBool(doc, "showGliderDropLine", s.showGliderDropLine);
     s.trackColorMode = readInt(doc, "trackColorMode", s.trackColorMode);
     s.futureTrackMode = readInt(doc, "futureTrackMode", s.futureTrackMode);
     s.cameraFollowMode = readInt(doc, "cameraFollowMode", s.cameraFollowMode);
@@ -119,6 +120,7 @@ bool saveViewerSettings(const fs::path& filePath, const ViewerSettings& s) {
     w.Key("showReferenceGlobe"); w.Bool(s.showReferenceGlobe);
     w.Key("showIgcTrack"); w.Bool(s.showIgcTrack);
     w.Key("showTrackCurtain"); w.Bool(s.showTrackCurtain);
+    w.Key("showGliderDropLine"); w.Bool(s.showGliderDropLine);
     w.Key("trackColorMode"); w.Int(s.trackColorMode);
     w.Key("futureTrackMode"); w.Int(s.futureTrackMode);
     w.Key("cameraFollowMode"); w.Int(s.cameraFollowMode);

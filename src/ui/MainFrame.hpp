@@ -56,6 +56,7 @@ private:
     void onToggleReferenceGlobe(wxCommandEvent& event);
     void onToggleIgcTrack(wxCommandEvent& event);
     void onToggleTrackCurtain(wxCommandEvent& event);
+    void onToggleGliderDropLine(wxCommandEvent& event);
     void onSetSse(double sse);
 
     void onShowControls(wxCommandEvent& event);

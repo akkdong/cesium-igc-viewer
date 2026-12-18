@@ -35,6 +35,7 @@ struct ViewerSettings {
     bool showReferenceGlobe = true;
     bool showIgcTrack = true;
     bool showTrackCurtain = true;
+    bool showGliderDropLine = true;
     int trackColorMode = 0;
     int futureTrackMode = 0;
     int cameraFollowMode = static_cast<int>(CameraFollowMode::Free);

@@ -437,10 +437,10 @@ void TerrainRenderer::createGliderGeometry() {
 
     _gliderTriCount = static_cast<GLsizei>(verts.size());
 
-    // Vertical drop-line below glider
+    // Vertical drop-line below glider (unit length -1 along local Up, scaled dynamically to reach ground)
     _gliderDropLineOffset = static_cast<GLsizei>(verts.size());
     pushV(0.0f, 0.0f, 0.0f);
-    pushV(0.0f, 0.0f, -4.0f);
+    pushV(0.0f, 0.0f, -1.0f);
 
     glGenVertexArrays(1, &_gliderVao);
     glBindVertexArray(_gliderVao);
@@ -782,6 +782,7 @@ void TerrainRenderer::renderIgcTracks(
 
 void TerrainRenderer::renderGliderMarkers(
     const GlobeCamera& camera,
+    const RenderSettings& settings,
     const std::vector<GliderMarkerPose>& markers) {
     if (markers.empty() || _gliderVao == 0) {
         return;
@@ -831,11 +832,23 @@ void TerrainRenderer::renderGliderMarkers(
         glUniform1f(_uTrackAlpha, 1.0f);
         glDrawArrays(GL_TRIANGLES, 0, _gliderTriCount);
 
-        // Bright white outline/drop-line
-        const glm::vec3 white(1.0f, 1.0f, 1.0f);
-        glUniform3fv(_uTrackSolidColor, 1, glm::value_ptr(white));
-        glLineWidth(2.5f);
-        glDrawArrays(GL_LINES, _gliderDropLineOffset, 2);
+        // Vertical drop-line extending all the way down to the terrain surface (clipped by depth buffer)
+        if (settings.showGliderDropLine) {
+            const auto carto = CesiumGeospatial::Ellipsoid::WGS84.cartesianToCartographic(m.ecef);
+            const double dropLen = carto ? std::max(500.0, carto->height + 500.0) : 10000.0;
+
+            glm::dmat4 dropScaleMat(1.0);
+            dropScaleMat[2][2] = dropLen;
+            glm::dmat4 dropModelRte = enuToFixed * dropScaleMat;
+            dropModelRte[3] = glm::dvec4(relPos, 1.0);
+            const glm::mat4 dropMvp = glm::mat4(projView * dropModelRte);
+            glUniformMatrix4fv(_uTrackMvp, 1, GL_FALSE, glm::value_ptr(dropMvp));
+
+            const glm::vec3 white(1.0f, 1.0f, 1.0f);
+            glUniform3fv(_uTrackSolidColor, 1, glm::value_ptr(white));
+            glLineWidth(2.0f);
+            glDrawArrays(GL_LINES, _gliderDropLineOffset, 2);
+        }
     }
 
     glLineWidth(1.0f);
@@ -973,6 +986,6 @@ void TerrainRenderer::render(
 
     renderIgcTracks(camera, settings, currentTimeSeconds);
     if (settings.showIgcTrack) {
-        renderGliderMarkers(camera, gliderMarkers);
+        renderGliderMarkers(camera, settings, gliderMarkers);
     }
 }

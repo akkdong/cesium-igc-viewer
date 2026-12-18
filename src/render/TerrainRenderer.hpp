@@ -29,6 +29,7 @@ struct RenderSettings {
     bool showReferenceGlobe = true;
     bool showIgcTrack = true;
     bool showTrackCurtain = true;
+    bool showGliderDropLine = true;
     float secondaryOverlayAlpha = 0.85f;
     float terrainExaggeration = 1.0f;
     TrackColorMode trackColorMode = TrackColorMode::Altitude;
@@ -95,6 +96,7 @@ private:
         double currentTimeSeconds);
     void renderGliderMarkers(
         const GlobeCamera& camera,
+        const RenderSettings& settings,
         const std::vector<GliderMarkerPose>& markers);
 
     bool _initialized = false;

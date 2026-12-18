@@ -70,6 +70,7 @@ enum {
     ID_TOGGLE_GLOBE,
     ID_TOGGLE_IGC_TRACK,
     ID_TOGGLE_TRACK_CURTAIN,
+    ID_TOGGLE_GLIDER_DROPLINE,
     ID_TOGGLE_PROFILE_PANEL,
     ID_TRACK_COLOR_ALT,
     ID_TRACK_COLOR_VARIO,
@@ -676,6 +677,7 @@ MainFrame::MainFrame()
     Bind(wxEVT_MENU, &MainFrame::onToggleReferenceGlobe, this, ID_TOGGLE_GLOBE);
     Bind(wxEVT_MENU, &MainFrame::onToggleIgcTrack, this, ID_TOGGLE_IGC_TRACK);
     Bind(wxEVT_MENU, &MainFrame::onToggleTrackCurtain, this, ID_TOGGLE_TRACK_CURTAIN);
+    Bind(wxEVT_MENU, &MainFrame::onToggleGliderDropLine, this, ID_TOGGLE_GLIDER_DROPLINE);
     Bind(wxEVT_MENU, &MainFrame::onToggleProfilePanel, this, ID_TOGGLE_PROFILE_PANEL);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) {
         _viewport->renderSettings().trackColorMode = TrackColorMode::Altitude;
@@ -759,6 +761,7 @@ void MainFrame::buildMenuBar() {
     viewMenu->AppendSeparator();
     viewMenu->AppendCheckItem(ID_TOGGLE_IGC_TRACK, "Show &IGC Flight Track")->Check(true);
     viewMenu->AppendCheckItem(ID_TOGGLE_TRACK_CURTAIN, "Show Track &Curtain")->Check(true);
+    viewMenu->AppendCheckItem(ID_TOGGLE_GLIDER_DROPLINE, "Show Glider &Drop-Line")->Check(true);
     viewMenu->AppendCheckItem(ID_TOGGLE_PROFILE_PANEL, "Show &Flight Control Window")->Check(false);
 
     auto* trackColorMenu = new wxMenu();
@@ -1141,6 +1144,7 @@ void MainFrame::loadAndApplySettings() {
     rs.showReferenceGlobe = s.showReferenceGlobe;
     rs.showIgcTrack = s.showIgcTrack;
     rs.showTrackCurtain = s.showTrackCurtain;
+    rs.showGliderDropLine = s.showGliderDropLine;
     if (s.trackColorMode >= 0 && s.trackColorMode <= 2) {
         rs.trackColorMode = static_cast<TrackColorMode>(s.trackColorMode);
     }
@@ -1194,6 +1198,7 @@ void MainFrame::loadAndApplySettings() {
         if (auto* it = mb->FindItem(ID_TOGGLE_GLOBE)) it->Check(rs.showReferenceGlobe);
         if (auto* it = mb->FindItem(ID_TOGGLE_IGC_TRACK)) it->Check(rs.showIgcTrack);
         if (auto* it = mb->FindItem(ID_TOGGLE_TRACK_CURTAIN)) it->Check(rs.showTrackCurtain);
+        if (auto* it = mb->FindItem(ID_TOGGLE_GLIDER_DROPLINE)) it->Check(rs.showGliderDropLine);
         int secId = ID_SEC_OVERLAY_NONE;
         if (s.secondaryOverlayType == 1) secId = ID_SEC_OVERLAY_LABELS;
         else if (s.secondaryOverlayType == 2) secId = ID_SEC_OVERLAY_OSM_TRANSLUCENT;
@@ -1231,6 +1236,7 @@ void MainFrame::saveCurrentSettings() {
     s.showReferenceGlobe = rs.showReferenceGlobe;
     s.showIgcTrack = rs.showIgcTrack;
     s.showTrackCurtain = rs.showTrackCurtain;
+    s.showGliderDropLine = rs.showGliderDropLine;
     s.trackColorMode = static_cast<int>(rs.trackColorMode);
     s.futureTrackMode = static_cast<int>(rs.futureTrackMode);
     s.cameraFollowMode = static_cast<int>(_viewport->getCameraFollowMode());
@@ -1513,6 +1519,11 @@ void MainFrame::onToggleIgcTrack(wxCommandEvent& event) {
 
 void MainFrame::onToggleTrackCurtain(wxCommandEvent& event) {
     _viewport->renderSettings().showTrackCurtain = event.IsChecked();
+    _viewport->Refresh(false);
+}
+
+void MainFrame::onToggleGliderDropLine(wxCommandEvent& event) {
+    _viewport->renderSettings().showGliderDropLine = event.IsChecked();
     _viewport->Refresh(false);
 }
 
