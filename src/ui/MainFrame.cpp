@@ -48,8 +48,6 @@ enum {
 
     ID_OVERLAY_OSM,
     ID_OVERLAY_ESRI,
-    ID_OVERLAY_LOCAL_OSM,
-    ID_OVERLAY_LOCAL_ESRI,
     ID_OVERLAY_ION_BING,
     ID_OVERLAY_NONE,
     ID_SEC_OVERLAY_NONE,
@@ -110,11 +108,9 @@ public:
 
         grid->Add(new wxStaticText(this, wxID_ANY, "Imagery Overlay:"), 0, wxALIGN_CENTER_VERTICAL);
         wxArrayString imageryChoices;
-        imageryChoices.Add("Cesium Ion Bing Maps Aerial (Asset #2)");
-        imageryChoices.Add("OpenStreetMap (Cached to data/imagery/osm)");
-        imageryChoices.Add("Esri World Imagery (Cached to data/imagery/esri)");
-        imageryChoices.Add("Local OSM Cache (data/imagery/osm)");
-        imageryChoices.Add("Local Esri Cache (data/imagery/esri)");
+        imageryChoices.Add("Cesium Ion (Bing Aerial, Cache-First)");
+        imageryChoices.Add("OpenStreetMap (Cache-First)");
+        imageryChoices.Add("Esri Satellite (Cache-First)");
         imageryChoices.Add("None (Elevation Shading)");
         _imageryChoice = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, imageryChoices);
         _imageryChoice->SetSelection(0);
@@ -148,8 +144,6 @@ public:
         if (sel == 0) return ImageryProviderType::IonBingAerial;
         if (sel == 1) return ImageryProviderType::OpenStreetMap;
         if (sel == 2) return ImageryProviderType::EsriWorldImagery;
-        if (sel == 3) return ImageryProviderType::LocalImagery;
-        if (sel == 4) return ImageryProviderType::LocalEsriImagery;
         return ImageryProviderType::None;
     }
 
@@ -551,13 +545,11 @@ MainFrame::MainFrame()
     _terrainChoice->SetSelection(0);
 
     wxArrayString overlays;
-    overlays.Add("OpenStreetMap (Cache)");
-    overlays.Add("Esri Satellite (Cache)");
-    overlays.Add("Local OSM (Offline)");
-    overlays.Add("Local Esri (Offline)");
-    overlays.Add("Cesium Ion Bing");
+    overlays.Add("OpenStreetMap");
+    overlays.Add("Esri Satellite");
+    overlays.Add("Cesium Ion");
     overlays.Add("None (Elevation)");
-    _overlayChoice = new wxChoice(controlPanel, ID_TOOLBAR_OVERLAY_CHOICE, wxDefaultPosition, wxSize(160, -1), overlays);
+    _overlayChoice = new wxChoice(controlPanel, ID_TOOLBAR_OVERLAY_CHOICE, wxDefaultPosition, wxSize(145, -1), overlays);
     _overlayChoice->SetSelection(0);
 
     barSizer->Add(btnIon, 0, wxALL | wxALIGN_CENTER_VERTICAL, 4);
@@ -660,10 +652,8 @@ MainFrame::MainFrame()
 
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(0); }, ID_OVERLAY_OSM);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(1); }, ID_OVERLAY_ESRI);
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(2); }, ID_OVERLAY_LOCAL_OSM);
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(3); }, ID_OVERLAY_LOCAL_ESRI);
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(4); }, ID_OVERLAY_ION_BING);
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(5); }, ID_OVERLAY_NONE);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(2); }, ID_OVERLAY_ION_BING);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { onOverlaySelected(3); }, ID_OVERLAY_NONE);
     Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { onTerrainSourceSelected(_terrainChoice->GetSelection()); }, ID_TOOLBAR_TERRAIN_CHOICE);
     Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { onOverlaySelected(_overlayChoice->GetSelection()); }, ID_TOOLBAR_OVERLAY_CHOICE);
 
@@ -779,11 +769,9 @@ void MainFrame::buildMenuBar() {
     viewMenu->AppendSeparator();
 
     auto* overlayMenu = new wxMenu();
-    overlayMenu->AppendRadioItem(ID_OVERLAY_OSM, "&OpenStreetMap (Auto-Cache to data/imagery/osm)")->Check(true);
-    overlayMenu->AppendRadioItem(ID_OVERLAY_ESRI, "&Esri Satellite (Auto-Cache to data/imagery/esri)");
-    overlayMenu->AppendRadioItem(ID_OVERLAY_LOCAL_OSM, "&Local OSM Only (data/imagery/osm)");
-    overlayMenu->AppendRadioItem(ID_OVERLAY_LOCAL_ESRI, "Local &Satellite Only (data/imagery/esri)");
-    overlayMenu->AppendRadioItem(ID_OVERLAY_ION_BING, "Cesium Ion &Bing Aerial (Asset #2)");
+    overlayMenu->AppendRadioItem(ID_OVERLAY_OSM, "&OpenStreetMap (Cache-First)")->Check(true);
+    overlayMenu->AppendRadioItem(ID_OVERLAY_ESRI, "&Esri Satellite (Cache-First)");
+    overlayMenu->AppendRadioItem(ID_OVERLAY_ION_BING, "&Cesium Ion (Bing Aerial, Cache-First)");
     overlayMenu->AppendRadioItem(ID_OVERLAY_NONE, "&None (Elevation Shading)");
     viewMenu->AppendSubMenu(overlayMenu, "Imagery &Overlay");
 
@@ -1172,13 +1160,21 @@ void MainFrame::loadAndApplySettings() {
         _flightFrame->panel()->setFlightHeightRatio(s.flightHeightRatio);
     }
 
-    if (s.overlayType >= 0 && s.overlayType <= static_cast<int>(ImageryProviderType::IonBingAerial)) {
-        auto type = static_cast<ImageryProviderType>(s.overlayType);
-        if (type == ImageryProviderType::IonBingAerial && !_viewport->hasIonToken()) {
-            type = ImageryProviderType::OpenStreetMap;
-        }
-        _viewport->setImageryOverlay(type);
+    // Map saved overlayType (including backward compatibility for legacy 4=LocalEsri, 5=IonBing)
+    ImageryProviderType loadedOverlay = ImageryProviderType::OpenStreetMap;
+    switch (s.overlayType) {
+        case 0: loadedOverlay = ImageryProviderType::None; break;
+        case 1: loadedOverlay = ImageryProviderType::OpenStreetMap; break;
+        case 2:
+        case 4: loadedOverlay = ImageryProviderType::EsriWorldImagery; break;
+        case 3:
+        case 5: loadedOverlay = ImageryProviderType::IonBingAerial; break;
+        default: loadedOverlay = ImageryProviderType::OpenStreetMap; break;
     }
+    if (loadedOverlay == ImageryProviderType::IonBingAerial && !_viewport->hasIonToken()) {
+        loadedOverlay = ImageryProviderType::OpenStreetMap;
+    }
+    _viewport->setImageryOverlay(loadedOverlay);
 
     if (s.secondaryOverlayType >= 0 && s.secondaryOverlayType <= 2) {
         _viewport->setSecondaryOverlay(static_cast<SecondaryOverlayType>(s.secondaryOverlayType));
@@ -1384,9 +1380,7 @@ void MainFrame::onOverlaySelected(int overlayIndex) {
     switch (overlayIndex) {
         case 0: type = ImageryProviderType::OpenStreetMap; break;
         case 1: type = ImageryProviderType::EsriWorldImagery; break;
-        case 2: type = ImageryProviderType::LocalImagery; break;
-        case 3: type = ImageryProviderType::LocalEsriImagery; break;
-        case 4: {
+        case 2: {
             if (!_viewport->hasIonToken()) {
                 if (!_lastIonToken.IsEmpty()) {
                     _viewport->setIonCredentials(_lastIonToken.ToStdString(), 2);
@@ -1406,7 +1400,7 @@ void MainFrame::onOverlaySelected(int overlayIndex) {
             type = ImageryProviderType::IonBingAerial;
             break;
         }
-        case 5: type = ImageryProviderType::None; break;
+        case 3: type = ImageryProviderType::None; break;
         default: break;
     }
 
@@ -1423,14 +1417,10 @@ void MainFrame::syncOverlayUi() {
             choiceIdx = 0; menuId = ID_OVERLAY_OSM; break;
         case ImageryProviderType::EsriWorldImagery:
             choiceIdx = 1; menuId = ID_OVERLAY_ESRI; break;
-        case ImageryProviderType::LocalImagery:
-            choiceIdx = 2; menuId = ID_OVERLAY_LOCAL_OSM; break;
-        case ImageryProviderType::LocalEsriImagery:
-            choiceIdx = 3; menuId = ID_OVERLAY_LOCAL_ESRI; break;
         case ImageryProviderType::IonBingAerial:
-            choiceIdx = 4; menuId = ID_OVERLAY_ION_BING; break;
+            choiceIdx = 2; menuId = ID_OVERLAY_ION_BING; break;
         case ImageryProviderType::None:
-            choiceIdx = 5; menuId = ID_OVERLAY_NONE; break;
+            choiceIdx = 3; menuId = ID_OVERLAY_NONE; break;
     }
 
     if (_overlayChoice) {

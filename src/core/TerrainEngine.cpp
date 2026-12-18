@@ -10,23 +10,6 @@
 
 namespace fs = std::filesystem;
 
-namespace {
-
-std::string dirToFileUrlPrefix(const fs::path& dir) {
-    std::error_code ec;
-    fs::path absPath = fs::absolute(dir, ec);
-    std::string p = (ec ? dir : absPath).generic_string();
-    if (!p.empty() && p.back() == '/') {
-        p.pop_back();
-    }
-    if (!p.empty() && p[0] == '/') {
-        return "file://" + p;
-    }
-    return "file:///" + p;
-}
-
-} // namespace
-
 TerrainEngine::TerrainEngine(
     std::shared_ptr<Cesium3DTilesSelection::IPrepareRendererResources> rendererResources,
     fs::path dataRootDir)
@@ -41,6 +24,7 @@ TerrainEngine::TerrainEngine(
     fs::create_directories(_ionCacheDbPath.parent_path(), ec);
     fs::create_directories(_osmImageryDir / "osm", ec);
     fs::create_directories(_osmImageryDir / "esri", ec);
+    fs::create_directories(_osmImageryDir / "ion", ec);
 
     CesiumCurl::CurlAssetAccessorOptions curlOptions;
     curlOptions.userAgent = "CesiumWxViewer/1.0 (cesium-native)";
@@ -57,10 +41,11 @@ TerrainEngine::TerrainEngine(
         _sqliteCache,
         10000);
 
-    // Layer 2: Dedicated disk tile cache for OpenStreetMap -> data/imagery/osm/{z}/{x}/{y}.png
+    // Layer 2: Unified cache-first disk tile cache (OSM, Esri, Cesium Ion Bing) + offline Ion metadata fallback
     _osmCacheAccessor = std::make_shared<OsmDiskCacheAccessor>(
         cachingAccessor,
-        _osmImageryDir);
+        _osmImageryDir,
+        _sqliteCache);
     _assetAccessor = _osmCacheAccessor;
 }
 
@@ -156,44 +141,6 @@ void TerrainEngine::applyActiveOverlay() {
                     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{reverseY}/{x}",
                     {},
                     esriOptions,
-                    overlayOptions);
-                _tileset->getOverlays().add(_activeOverlay.get());
-                break;
-            }
-            case ImageryProviderType::LocalImagery: {
-                CesiumRasterOverlays::UrlTemplateRasterOverlayOptions localOptions;
-                localOptions.minimumLevel = 0;
-                localOptions.maximumLevel = 19;
-                localOptions.tileWidth = 256;
-                localOptions.tileHeight = 256;
-                localOptions.credit = "Local Cached OSM Imagery";
-
-                const std::string localUrl =
-                    dirToFileUrlPrefix(_osmImageryDir / "osm") + "/{z}/{x}/{reverseY}.png";
-                _activeOverlay = new CesiumRasterOverlays::UrlTemplateRasterOverlay(
-                    "Local OSM Imagery",
-                    localUrl,
-                    {},
-                    localOptions,
-                    overlayOptions);
-                _tileset->getOverlays().add(_activeOverlay.get());
-                break;
-            }
-            case ImageryProviderType::LocalEsriImagery: {
-                CesiumRasterOverlays::UrlTemplateRasterOverlayOptions localOptions;
-                localOptions.minimumLevel = 0;
-                localOptions.maximumLevel = 18;
-                localOptions.tileWidth = 256;
-                localOptions.tileHeight = 256;
-                localOptions.credit = "Local Cached Esri Satellite";
-
-                const std::string localUrl =
-                    dirToFileUrlPrefix(_osmImageryDir / "esri") + "/{z}/{x}/{reverseY}.jpg";
-                _activeOverlay = new CesiumRasterOverlays::UrlTemplateRasterOverlay(
-                    "Local Esri Imagery",
-                    localUrl,
-                    {},
-                    localOptions,
                     overlayOptions);
                 _tileset->getOverlays().add(_activeOverlay.get());
                 break;

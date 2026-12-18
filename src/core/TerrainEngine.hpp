@@ -29,9 +29,7 @@ enum class ImageryProviderType {
     None = 0,
     OpenStreetMap = 1,
     EsriWorldImagery = 2,
-    LocalImagery = 3,
-    LocalEsriImagery = 4,
-    IonBingAerial = 5
+    IonBingAerial = 3
 };
 
 enum class SecondaryOverlayType {

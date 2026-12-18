@@ -3,6 +3,7 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/IAssetAccessor.h>
 #include <CesiumAsync/IAssetRequest.h>
+#include <CesiumAsync/SqliteCache.h>
 
 #include <atomic>
 #include <filesystem>
@@ -14,7 +15,8 @@ class OsmDiskCacheAccessor final : public CesiumAsync::IAssetAccessor {
 public:
     OsmDiskCacheAccessor(
         std::shared_ptr<CesiumAsync::IAssetAccessor> innerAccessor,
-        std::filesystem::path imageryRootDir);
+        std::filesystem::path imageryRootDir,
+        std::shared_ptr<CesiumAsync::SqliteCache> sqliteCache = nullptr);
     ~OsmDiskCacheAccessor() override = default;
 
     CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>> get(
@@ -40,9 +42,12 @@ private:
         const std::string& url,
         std::filesystem::path& outPath,
         std::string& outContentType) const;
+    static bool isIonMetadataUrl(const std::string& url);
+    static std::string makeMetadataCacheKey(const std::string& url);
 
     std::shared_ptr<CesiumAsync::IAssetAccessor> _inner;
     std::filesystem::path _imageryRootDir;
+    std::shared_ptr<CesiumAsync::SqliteCache> _sqliteCache;
     std::atomic<uint64_t> _diskHits{0};
     std::atomic<uint64_t> _diskWrites{0};
 };

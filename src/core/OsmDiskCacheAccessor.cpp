@@ -4,6 +4,7 @@
 
 #include <cctype>
 #include <cstddef>
+#include <ctime>
 #include <fstream>
 #include <mutex>
 #include <string_view>
@@ -19,6 +20,22 @@ public:
           _contentType(std::move(contentType)),
           _data(std::move(data)) {
         _headers.emplace("Content-Type", _contentType);
+    }
+
+    DiskAssetResponse(
+        uint16_t status,
+        CesiumAsync::HttpHeaders headers,
+        std::vector<std::byte> data)
+        : _status(status),
+          _headers(std::move(headers)),
+          _data(std::move(data)) {
+        auto it = _headers.find("Content-Type");
+        if (it == _headers.end()) {
+            it = _headers.find("content-type");
+        }
+        if (it != _headers.end()) {
+            _contentType = it->second;
+        }
     }
 
     uint16_t statusCode() const override { return _status; }
@@ -99,11 +116,33 @@ void saveBytesAtomically(const fs::path& targetPath, std::span<const std::byte> 
 
 OsmDiskCacheAccessor::OsmDiskCacheAccessor(
     std::shared_ptr<CesiumAsync::IAssetAccessor> innerAccessor,
-    fs::path imageryRootDir)
+    fs::path imageryRootDir,
+    std::shared_ptr<CesiumAsync::SqliteCache> sqliteCache)
     : _inner(std::move(innerAccessor)),
-      _imageryRootDir(std::move(imageryRootDir)) {
+      _imageryRootDir(std::move(imageryRootDir)),
+      _sqliteCache(std::move(sqliteCache)) {
     std::error_code ec;
-    fs::create_directories(_imageryRootDir, ec);
+    fs::create_directories(_imageryRootDir / "osm", ec);
+    fs::create_directories(_imageryRootDir / "esri", ec);
+    fs::create_directories(_imageryRootDir / "ion", ec);
+}
+
+bool OsmDiskCacheAccessor::isIonMetadataUrl(const std::string& url) {
+    constexpr std::string_view kIonAssets = "https://api.cesium.com/v1/assets/";
+    constexpr std::string_view kBingMetaHttps = "https://dev.virtualearth.net/REST/v1/Imagery/Metadata/";
+    constexpr std::string_view kBingMetaHttp = "http://dev.virtualearth.net/REST/v1/Imagery/Metadata/";
+    const std::string_view sv(url);
+    return sv.rfind(kIonAssets, 0) == 0 ||
+           sv.rfind(kBingMetaHttps, 0) == 0 ||
+           sv.rfind(kBingMetaHttp, 0) == 0;
+}
+
+std::string OsmDiskCacheAccessor::makeMetadataCacheKey(const std::string& url) {
+    std::string_view sv(url);
+    if (const auto qPos = sv.find('?'); qPos != std::string_view::npos) {
+        sv = sv.substr(0, qPos);
+    }
+    return "offline_meta:" + std::string(sv);
 }
 
 bool OsmDiskCacheAccessor::tryResolveCachePath(
@@ -159,6 +198,45 @@ bool OsmDiskCacheAccessor::tryResolveCachePath(
         return true;
     }
 
+    // 3. Cesium Ion Bing Maps Aerial: https://*.virtualearth.net/tiles/a{quadkey}.jpeg -> data/imagery/ion/{z}/a{quadkey}.jpg
+    constexpr std::string_view kBingMarker = "virtualearth.net/tiles/";
+    if (const auto markerPos = sv.find(kBingMarker); markerPos != std::string_view::npos) {
+        const std::string_view filePart = sv.substr(markerPos + kBingMarker.size());
+        if (filePart.empty() || filePart.find('/') != std::string_view::npos) {
+            return false;
+        }
+        std::string_view stem;
+        std::string ext;
+        if (filePart.size() > 5 && filePart.substr(filePart.size() - 5) == ".jpeg") {
+            stem = filePart.substr(0, filePart.size() - 5);
+            ext = ".jpg";
+            outContentType = "image/jpeg";
+        } else if (filePart.size() > 4 && filePart.substr(filePart.size() - 4) == ".jpg") {
+            stem = filePart.substr(0, filePart.size() - 4);
+            ext = ".jpg";
+            outContentType = "image/jpeg";
+        } else if (filePart.size() > 4 && filePart.substr(filePart.size() - 4) == ".png") {
+            stem = filePart.substr(0, filePart.size() - 4);
+            ext = ".png";
+            outContentType = "image/png";
+        } else {
+            return false;
+        }
+
+        // Expect style prefix letter (e.g. 'a', 'h', 'r') + quadkey digits
+        if (stem.size() < 2 || !std::isalpha(static_cast<unsigned char>(stem[0]))) {
+            return false;
+        }
+        const std::string_view quadkey = stem.substr(1);
+        if (!isAllDigits(quadkey)) {
+            return false;
+        }
+
+        const std::string zoomDir = std::to_string(quadkey.size());
+        outPath = _imageryRootDir / "ion" / zoomDir / (std::string(stem) + ext);
+        return true;
+    }
+
     return false;
 }
 
@@ -169,6 +247,52 @@ CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>> OsmDiskCacheAcc
     fs::path cachePath;
     std::string contentType;
     if (!tryResolveCachePath(url, cachePath, contentType)) {
+        if (_sqliteCache && isIonMetadataUrl(url)) {
+            const std::string metaKey = makeMetadataCacheKey(url);
+            return _inner->get(asyncSystem, url, headers)
+                .thenInWorkerThread(
+                    [this, url, headers, metaKey](std::shared_ptr<CesiumAsync::IAssetRequest>&& pRequest)
+                        -> std::shared_ptr<CesiumAsync::IAssetRequest> {
+                        const CesiumAsync::IAssetResponse* resp = pRequest ? pRequest->response() : nullptr;
+                        if (resp && resp->statusCode() >= 200 && resp->statusCode() < 300 && !resp->data().empty()) {
+                            // Persist a long-lived copy for offline fallback
+                            CesiumAsync::HttpHeaders reqHdrs;
+                            for (const auto& kv : headers) {
+                                reqHdrs.emplace(kv.first, kv.second);
+                            }
+                            const std::time_t expiry = std::time(nullptr) + 365 * 24 * 3600;
+                            _sqliteCache->storeEntry(
+                                metaKey,
+                                expiry,
+                                url,
+                                "GET",
+                                reqHdrs,
+                                resp->statusCode(),
+                                resp->headers(),
+                                resp->data());
+                            return std::move(pRequest);
+                        }
+
+                        // Network failed or non-2xx -> fall back to cached metadata if available
+                        if (auto cached = _sqliteCache->getEntry(metaKey);
+                            cached && !cached->cacheResponse.data.empty()) {
+                            CesiumAsync::HttpHeaders reqHdrs;
+                            for (const auto& kv : headers) {
+                                reqHdrs.emplace(kv.first, kv.second);
+                            }
+                            auto diskResp = std::make_unique<DiskAssetResponse>(
+                                cached->cacheResponse.statusCode,
+                                std::move(cached->cacheResponse.headers),
+                                std::move(cached->cacheResponse.data));
+                            return std::make_shared<DiskAssetRequest>(
+                                "GET",
+                                url,
+                                std::move(reqHdrs),
+                                std::move(diskResp));
+                        }
+                        return std::move(pRequest);
+                    });
+        }
         return _inner->get(asyncSystem, url, headers);
     }
 
