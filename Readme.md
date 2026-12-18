@@ -43,3 +43,9 @@ CIV를 빌드하기 위해서는 cesium-native (Cesium Platform을 위한 C++ Li
 
     cmake -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
     cmake --build build --config Release
+
+## Screen Capture
+
+![IGC-Loading](./doc/capture-igc-loading.png)
+
+![Play](./doc/capture-play.png)
