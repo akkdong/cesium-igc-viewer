@@ -1203,6 +1203,12 @@ void MainFrame::loadAndApplySettings() {
         else if (s.maxScreenSpaceError <= 10.0) sseId = ID_SSE_HIGH;
         else if (s.maxScreenSpaceError >= 24.0) sseId = ID_SSE_FAST;
         if (auto* it = mb->FindItem(sseId)) it->Check(true);
+
+        int exagId = ID_EXAG_1X;
+        if (s.terrainExaggeration >= 2.5) exagId = ID_EXAG_3X;
+        else if (s.terrainExaggeration >= 1.75) exagId = ID_EXAG_2X;
+        else if (s.terrainExaggeration >= 1.25) exagId = ID_EXAG_15X;
+        if (auto* it = mb->FindItem(exagId)) it->Check(true);
     }
 }
 
@@ -1578,14 +1584,29 @@ void MainFrame::onStatusTimer(wxTimerEvent& /*event*/) {
     const auto carto = cam.getCameraCartographic();
     const double latDeg = CesiumUtility::Math::radiansToDegrees(carto.latitude);
     const double lonDeg = CesiumUtility::Math::radiansToDegrees(carto.longitude);
-    const double altM = carto.height;
+
+    // Display real (un-exaggerated) camera altitude so vertical exaggeration does not skew the readout
+    double altM = carto.height;
+    const auto followMode = _viewport->getCameraFollowMode();
+    if (followMode != CameraFollowMode::Free && !tracks.empty()) {
+        const IgcSample activeSample = _viewport->getActiveSample();
+        if (activeSample.valid) {
+            const size_t activeIdx = std::min(_viewport->getActiveTrackIndex(), tracks.size() - 1);
+            const double visualAlt = activeSample.altMeters * tracks[activeIdx].altitudeScale;
+            if (followMode == CameraFollowMode::Pilot) {
+                altM = activeSample.altMeters;
+            } else {
+                altM = activeSample.altMeters + (carto.height - visualAlt);
+            }
+        }
+    }
 
     wxString altStr = (altM >= 10000.0)
         ? wxString::Format("%.1f km", altM / 1000.0)
         : wxString::Format("%.0f m", altM);
 
     wxString camStatus = wxString::Format(
-        "Lat: %.4f  Lon: %.4f  Alt: %s  Hdg: %.0f  Pitch: %.0f",
+        "Lat: %.4f  Lon: %.4f  CamAlt: %s  Hdg: %.0f  Pitch: %.0f",
         latDeg,
         lonDeg,
         altStr,
