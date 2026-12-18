@@ -55,6 +55,7 @@ public:
     void shutdown();
 
     void setIgcTracks(const std::vector<IgcTrack>& tracks);
+    void updateTrackTimelineOffsets(const std::vector<IgcTrack>& tracks);
     void clearIgcTracks();
 
     void render(
@@ -68,6 +69,7 @@ private:
     struct GpuTrackData {
         glm::dvec3 originEcef{0.0};
         glm::vec3 trackColor{1.0f, 0.78f, 0.14f};
+        double timelineOffsetSeconds = 0.0;
 
         GLuint lineVao = 0;
         GLuint lineVbo = 0;

@@ -605,6 +605,14 @@ MainFrame::MainFrame()
             _viewport->renderSettings().futureTrackMode = mode;
             _viewport->Refresh(false);
         };
+        panel->onSyncModeChanged = [this](TrackSyncMode mode) {
+            _viewport->setTrackSyncMode(mode);
+            if (_flightFrame && _flightFrame->panel()) {
+                _flightFrame->panel()->setSyncMode(
+                    _viewport->getTrackSyncMode(),
+                    _viewport->getTimelineBaseUtcSeconds());
+            }
+        };
         panel->onActiveTrackChanged = [this](size_t idx) {
             _viewport->setActiveTrackIndex(idx);
             _flightFrame->panel()->setTracks(&_viewport->getIgcTracks(), _viewport->getActiveTrackIndex());
@@ -922,6 +930,7 @@ void MainFrame::syncTrackUi() {
         panel->setCameraMode(_viewport->getCameraFollowMode());
         panel->setHeadingLocked(_viewport->isHeadingLocked());
         panel->setFutureTrackMode(_viewport->renderSettings().futureTrackMode);
+        panel->setSyncMode(_viewport->getTrackSyncMode(), _viewport->getTimelineBaseUtcSeconds());
 
         if (hasTracks && !_flightFrame->IsShown()) {
             _flightFrame->Show(true);

@@ -422,6 +422,9 @@ bool loadIgcFile(const std::string& filePath, IgcTrack& outTrack, std::string& o
     track.minAltMeters = minAlt;
     track.maxAltMeters = maxAlt;
     track.durationSeconds = track.fixes.back().timeSeconds;
+    track.startUtcSeconds = firstUtc;
+    track.endUtcSeconds = lastUtc;
+    track.timelineOffsetSeconds = 0.0;
 
     // Build friendly display name
     const std::string stem = std::filesystem::path(filePath).stem().string();

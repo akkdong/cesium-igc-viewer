@@ -18,6 +18,16 @@ wxString formatDurationHms(double totalSeconds) {
     return wxString::Format("%02d:%02d:%02d", h, m, s);
 }
 
+wxString formatClockHms(double utcSeconds) {
+    double wrapped = std::fmod(utcSeconds, 86400.0);
+    if (wrapped < 0.0) wrapped += 86400.0;
+    const int sec = static_cast<int>(std::round(wrapped)) % 86400;
+    const int h = sec / 3600;
+    const int m = (sec % 3600) / 60;
+    const int s = sec % 60;
+    return wxString::Format("%02d:%02d:%02d", h, m, s);
+}
+
 constexpr double kSpeedTable[] = {1.0, 5.0, 15.0, 30.0, 60.0, 120.0};
 
 } // namespace
@@ -48,6 +58,13 @@ public:
         Refresh(false);
     }
 
+    void setSyncDisplay(bool showClockTime, double baseUtcSeconds) {
+        _showClockTime = showClockTime;
+        _baseUtcSeconds = baseUtcSeconds;
+        recomputeBounds();
+        Refresh(false);
+    }
+
     std::function<void(double)> onScrubTime;
 
 private:
@@ -72,7 +89,7 @@ private:
             if (!t.isValid()) continue;
             lo = std::min(lo, t.minAltMeters + t.altitudeOffsetMeters);
             hi = std::max(hi, t.maxAltMeters + t.altitudeOffsetMeters);
-            maxDur = std::max(maxDur, t.durationSeconds);
+            maxDur = std::max(maxDur, t.timelineOffsetSeconds + t.durationSeconds);
         }
         if (lo < hi) {
             const double pad = std::max(50.0, (hi - lo) * 0.08);
@@ -158,7 +175,9 @@ private:
                 dc.SetPen(wxPen(wxColour(34, 44, 60), 1, wxPENSTYLE_DOT));
                 dc.DrawLine(x, plotY + 1, x, plotY + plotH - 1);
             }
-            const wxString tStr = formatDurationHms(frac * _maxDuration);
+            const wxString tStr = _showClockTime
+                ? formatClockHms(_baseUtcSeconds + frac * _maxDuration)
+                : formatDurationHms(frac * _maxDuration);
             const wxSize tsz = dc.GetTextExtent(tStr);
             const int drawX = std::clamp(x - tsz.GetWidth() / 2, plotX, w - tsz.GetWidth() - 2);
             dc.DrawText(tStr, drawX, plotY + plotH + 3);
@@ -196,7 +215,9 @@ private:
                 wxPoint2DDouble firstPt, lastPt;
                 for (size_t i = 0; i < track.fixes.size(); i += step) {
                     const auto& f = track.fixes[i];
-                    const wxPoint2DDouble pt = mapPoint(f.timeSeconds, f.altMeters + track.altitudeOffsetMeters);
+                    const wxPoint2DDouble pt = mapPoint(
+                        f.timeSeconds + track.timelineOffsetSeconds,
+                        f.altMeters + track.altitudeOffsetMeters);
                     if (first) {
                         linePath.MoveToPoint(pt);
                         firstPt = pt;
@@ -207,7 +228,9 @@ private:
                     lastPt = pt;
                 }
                 const auto& lf = track.fixes.back();
-                lastPt = mapPoint(lf.timeSeconds, lf.altMeters + track.altitudeOffsetMeters);
+                lastPt = mapPoint(
+                    lf.timeSeconds + track.timelineOffsetSeconds,
+                    lf.altMeters + track.altitudeOffsetMeters);
                 linePath.AddLineToPoint(lastPt);
 
                 if (isActive) {
@@ -230,9 +253,10 @@ private:
         dc.DrawLine(curX, plotY + 1, curX, plotY + plotH - 1);
 
         if (_activeIndex < _tracks->size() && (*_tracks)[_activeIndex].isValid()) {
-            const IgcSample s = (*_tracks)[_activeIndex].sampleAtTime(_currentTime);
+            const IgcTrack& activeTrack = (*_tracks)[_activeIndex];
+            const IgcSample s = activeTrack.sampleAtTimeline(_currentTime);
             if (s.valid) {
-                const wxPoint2DDouble pt = mapPoint(s.timeSeconds, s.altMeters);
+                const wxPoint2DDouble pt = mapPoint(s.timeSeconds + activeTrack.timelineOffsetSeconds, s.altMeters);
                 dc.SetBrush(wxBrush(wxColour(255, 235, 80)));
                 dc.SetPen(wxPen(wxColour(20, 20, 20), 1));
                 dc.DrawCircle(static_cast<int>(std::round(pt.m_x)), static_cast<int>(std::round(pt.m_y)), 4);
@@ -246,6 +270,8 @@ private:
     double _maxAlt = 2000.0;
     double _maxDuration = 1.0;
     double _currentTime = 0.0;
+    bool _showClockTime = false;
+    double _baseUtcSeconds = 0.0;
     bool _scrubbing = false;
 };
 
@@ -286,6 +312,13 @@ AltitudeProfilePanel::AltitudeProfilePanel(wxWindow* parent)
     _futureTrackChoice = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxSize(116, -1), futureModes);
     _futureTrackChoice->SetSelection(0);
 
+    wxArrayString syncModes;
+    syncModes.Add("Sync: Real Time");
+    syncModes.Add("Sync: Takeoff");
+    _syncModeChoice = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxSize(116, -1), syncModes);
+    _syncModeChoice->SetSelection(0);
+    _syncModeChoice->SetToolTip("Multi-IGC sync: Real Time (UTC clock, ignoring date) or Takeoff (align starts at 00:00)");
+
     _collapseBtn = new wxButton(this, wxID_ANY, "Collapse", wxDefaultPosition, wxSize(76, -1));
 
     row1->Add(_playBtn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 3);
@@ -293,6 +326,7 @@ AltitudeProfilePanel::AltitudeProfilePanel(wxWindow* parent)
     row1->Add(_cameraModeChoice, 0, wxALL | wxALIGN_CENTER_VERTICAL, 3);
     row1->Add(_headingLockCheck, 0, wxALL | wxALIGN_CENTER_VERTICAL, 4);
     row1->Add(_futureTrackChoice, 0, wxALL | wxALIGN_CENTER_VERTICAL, 3);
+    row1->Add(_syncModeChoice, 0, wxALL | wxALIGN_CENTER_VERTICAL, 3);
     row1->AddStretchSpacer();
     row1->Add(_collapseBtn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 3);
 
@@ -366,6 +400,13 @@ AltitudeProfilePanel::AltitudeProfilePanel(wxWindow* parent)
         const int idx = _futureTrackChoice->GetSelection();
         if (idx >= 0 && idx <= 2 && onFutureTrackModeChanged) {
             onFutureTrackModeChanged(static_cast<FutureTrackMode>(idx));
+        }
+    });
+    _syncModeChoice->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
+        if (_updatingUi) return;
+        const int idx = _syncModeChoice->GetSelection();
+        if (idx >= 0 && idx <= 1 && onSyncModeChanged) {
+            onSyncModeChanged(static_cast<TrackSyncMode>(idx));
         }
     });
     _collapseBtn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
@@ -463,6 +504,19 @@ void AltitudeProfilePanel::setFutureTrackMode(FutureTrackMode mode) {
     _updatingUi = false;
 }
 
+void AltitudeProfilePanel::setSyncMode(TrackSyncMode mode, double baseUtcSeconds) {
+    _syncMode = mode;
+    _baseUtcSeconds = baseUtcSeconds;
+    _updatingUi = true;
+    if (_syncModeChoice) {
+        _syncModeChoice->SetSelection(static_cast<int>(mode));
+    }
+    _updatingUi = false;
+    if (_chart) {
+        _chart->setSyncDisplay(mode == TrackSyncMode::RealTime, baseUtcSeconds);
+    }
+}
+
 void AltitudeProfilePanel::setCollapsed(bool collapsed) {
     _collapsed = collapsed;
     _chart->Show(!collapsed);
@@ -481,10 +535,18 @@ void AltitudeProfilePanel::updatePlaybackState(
     _chart->setPlaybackTime(timeSeconds, maxDurationSeconds);
 
     if (activeSample.valid) {
+        const wxString timeStr = (_syncMode == TrackSyncMode::RealTime)
+            ? wxString::Format(
+                  "%s / %s UTC",
+                  formatClockHms(_baseUtcSeconds + timeSeconds),
+                  formatClockHms(_baseUtcSeconds + maxDurationSeconds))
+            : wxString::Format(
+                  "%s / %s",
+                  formatDurationHms(timeSeconds),
+                  formatDurationHms(maxDurationSeconds));
         _telemetryText->SetLabel(wxString::Format(
-            "%s / %s  |  Alt: %.0f m  |  Vario: %+.1f m/s  |  Spd: %.1f km/h  |  Hdg: %.0f",
-            formatDurationHms(timeSeconds),
-            formatDurationHms(maxDurationSeconds),
+            "%s  |  Alt: %.0f m  |  Vario: %+.1f m/s  |  Spd: %.1f km/h  |  Hdg: %.0f",
+            timeStr,
             activeSample.altMeters,
             activeSample.climbRateMs,
             activeSample.groundSpeedMs * 3.6,

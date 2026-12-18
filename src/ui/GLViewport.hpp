@@ -58,6 +58,10 @@ public:
     double getPlaybackTime() const { return _playbackTime; }
     double getMaxTrackDuration() const;
 
+    void setTrackSyncMode(TrackSyncMode mode);
+    TrackSyncMode getTrackSyncMode() const { return _trackSyncMode; }
+    double getTimelineBaseUtcSeconds() const { return _timelineBaseUtcSeconds; }
+
     void setCameraFollowMode(CameraFollowMode mode);
     CameraFollowMode getCameraFollowMode() const { return _cameraFollowMode; }
 
@@ -116,6 +120,7 @@ private:
     void updateCameraFollow(float dtSeconds);
     void updateFlyTo(float dtSeconds);
     void updateTerrainCollision(float dtSeconds);
+    void recomputeTrackTimelineOffsets();
 
     void onPaint(wxPaintEvent& event);
     void onEraseBackground(wxEraseEvent& event);
@@ -148,6 +153,8 @@ private:
     bool _isPlaying = false;
     double _playbackTime = 0.0;
     double _playbackSpeed = 15.0;
+    TrackSyncMode _trackSyncMode = TrackSyncMode::RealTime;
+    double _timelineBaseUtcSeconds = 0.0;
     CameraFollowMode _cameraFollowMode = CameraFollowMode::Free;
     bool _headingLocked = false;
     bool _headingInitialized = false;

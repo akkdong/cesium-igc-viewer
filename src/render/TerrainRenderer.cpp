@@ -476,6 +476,7 @@ void TerrainRenderer::setIgcTracks(const std::vector<IgcTrack>& tracks) {
         GpuTrackData gpu;
         gpu.originEcef = track.originEcef;
         gpu.trackColor = track.trackColor;
+        gpu.timelineOffsetSeconds = track.timelineOffsetSeconds;
 
         const double altSpan = std::max(1.0, track.maxAltMeters - track.minAltMeters);
         const double baseAlt = std::max(0.0, (track.minAltMeters + track.altitudeOffsetMeters - 100.0) * track.altitudeScale);
@@ -721,11 +722,13 @@ void TerrainRenderer::renderIgcTracks(
     const int futureModeInt = static_cast<int>(settings.futureTrackMode);
 
     glUseProgram(_trackProgram);
-    glUniform1f(_uTrackCurrentTime, static_cast<float>(currentTimeSeconds));
     glUniform1i(_uTrackFutureMode, futureModeInt);
 
     for (const auto& gpu : _gpuTracks) {
         if (gpu.lineVertexCount < 2) continue;
+
+        const float localTrackTime = static_cast<float>(currentTimeSeconds - gpu.timelineOffsetSeconds);
+        glUniform1f(_uTrackCurrentTime, localTrackTime);
 
         glm::dmat4 modelRte(1.0);
         modelRte[3] = glm::dvec4(gpu.originEcef - camEcef, 1.0);
@@ -778,6 +781,17 @@ void TerrainRenderer::renderIgcTracks(
 
     glLineWidth(1.0f);
     glBindVertexArray(0);
+}
+
+void TerrainRenderer::updateTrackTimelineOffsets(const std::vector<IgcTrack>& tracks) {
+    size_t gi = 0;
+    for (const auto& track : tracks) {
+        if (!track.isValid()) continue;
+        if (gi < _gpuTracks.size()) {
+            _gpuTracks[gi].timelineOffsetSeconds = track.timelineOffsetSeconds;
+            ++gi;
+        }
+    }
 }
 
 void TerrainRenderer::renderGliderMarkers(

@@ -5,6 +5,11 @@
 #include <string>
 #include <vector>
 
+enum class TrackSyncMode {
+    RealTime = 0, // Synchronize by UTC time-of-day (ignoring date)
+    Takeoff = 1   // Align all tracks at takeoff (00:00:00)
+};
+
 struct IgcFix {
     double lonDeg = 0.0;
     double latDeg = 0.0;
@@ -63,6 +68,9 @@ struct IgcTrack {
     double maxAltMeters = 0.0;
     double totalDistanceMeters = 0.0;
     double durationSeconds = 0.0;
+    double startUtcSeconds = 0.0;       // First fix UTC time of day (seconds)
+    double endUtcSeconds = 0.0;         // Last fix UTC time of day (seconds, +86400 on midnight rollover)
+    double timelineOffsetSeconds = 0.0; // Offset of takeoff on the global playback timeline
 
     glm::dvec3 originEcef{0.0};
     double boundingRadiusMeters = 1000.0;
@@ -71,7 +79,13 @@ struct IgcTrack {
     void applyAltitudeTransform(double offsetMeters, double scale);
     void applyAltitudeOffset(double offsetMeters) { applyAltitudeTransform(offsetMeters, altitudeScale); }
     IgcSample sampleAtTime(double timeSeconds) const;
+    IgcSample sampleAtTimeline(double timelineSeconds) const {
+        return sampleAtTime(timelineSeconds - timelineOffsetSeconds);
+    }
     double computeLookAheadHeadingDeg(double timeSeconds, double lookAheadSeconds) const;
+    double computeLookAheadHeadingAtTimeline(double timelineSeconds, double lookAheadSeconds) const {
+        return computeLookAheadHeadingDeg(timelineSeconds - timelineOffsetSeconds, lookAheadSeconds);
+    }
     IgcCameraView computeRecommendedCamera() const;
 };
 

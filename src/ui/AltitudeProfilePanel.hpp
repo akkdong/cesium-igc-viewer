@@ -34,6 +34,7 @@ public:
     void setCameraMode(CameraFollowMode mode);
     void setHeadingLocked(bool locked);
     void setFutureTrackMode(FutureTrackMode mode);
+    void setSyncMode(TrackSyncMode mode, double baseUtcSeconds = 0.0);
     void setCollapsed(bool collapsed);
     bool isCollapsed() const { return _collapsed; }
 
@@ -43,6 +44,7 @@ public:
     std::function<void(CameraFollowMode)> onCameraModeChanged;
     std::function<void(bool)> onHeadingLockToggled;
     std::function<void(FutureTrackMode)> onFutureTrackModeChanged;
+    std::function<void(TrackSyncMode)> onSyncModeChanged;
     std::function<void(size_t)> onActiveTrackChanged;
     std::function<void(double)> onAltitudeOffsetChanged;
     std::function<void(double)> onTerrainExaggerationChanged;
@@ -56,6 +58,7 @@ private:
     wxChoice* _cameraModeChoice = nullptr;
     wxCheckBox* _headingLockCheck = nullptr;
     wxChoice* _futureTrackChoice = nullptr;
+    wxChoice* _syncModeChoice = nullptr;
     wxButton* _collapseBtn = nullptr;
 
     wxChoice* _trackChoice = nullptr;
@@ -69,4 +72,6 @@ private:
     bool _isPlaying = false;
     bool _collapsed = false;
     bool _updatingUi = false;
+    TrackSyncMode _syncMode = TrackSyncMode::RealTime;
+    double _baseUtcSeconds = 0.0;
 };

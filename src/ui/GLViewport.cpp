@@ -185,7 +185,23 @@ bool GLViewport::loadIgcTrack(const std::string& filePath, bool append, std::str
     if (_altitudeOffsetMeters != 0.0 || std::abs(combinedScale - 1.0) > 1e-4) {
         track.applyAltitudeTransform(_altitudeOffsetMeters, combinedScale);
     }
+
+    // Auto-select sync mode when combining multiple tracks:
+    // if time-of-day windows overlap -> RealTime (UTC), otherwise -> Takeoff (00:00)
+    if (_igcTracks.size() >= 1) {
+        double existingMinStart = _igcTracks.front().startUtcSeconds;
+        double existingMaxEnd = _igcTracks.front().endUtcSeconds;
+        for (const auto& existing : _igcTracks) {
+            existingMinStart = std::min(existingMinStart, existing.startUtcSeconds);
+            existingMaxEnd = std::max(existingMaxEnd, existing.endUtcSeconds);
+        }
+        const bool overlaps =
+            (track.startUtcSeconds <= existingMaxEnd) && (track.endUtcSeconds >= existingMinStart);
+        _trackSyncMode = overlaps ? TrackSyncMode::RealTime : TrackSyncMode::Takeoff;
+    }
+
     _igcTracks.push_back(std::move(track));
+    recomputeTrackTimelineOffsets();
 
     if (_igcTracks.size() > 1) {
         _renderSettings.trackColorMode = TrackColorMode::ByTrack;
@@ -209,6 +225,7 @@ void GLViewport::clearIgcTracks() {
     _activeTrackIndex = 0;
     _isPlaying = false;
     _playbackTime = 0.0;
+    _timelineBaseUtcSeconds = 0.0;
     _cameraFollowMode = CameraFollowMode::Free;
     _camera.setVerticalFovDegrees(60.0);
     _headingInitialized = false;
@@ -270,9 +287,47 @@ void GLViewport::setPlaybackTime(double timeSeconds) {
 double GLViewport::getMaxTrackDuration() const {
     double maxDur = 0.0;
     for (const auto& t : _igcTracks) {
-        maxDur = std::max(maxDur, t.durationSeconds);
+        maxDur = std::max(maxDur, t.timelineOffsetSeconds + t.durationSeconds);
     }
     return maxDur;
+}
+
+void GLViewport::setTrackSyncMode(TrackSyncMode mode) {
+    if (_trackSyncMode == mode) {
+        return;
+    }
+    _trackSyncMode = mode;
+    recomputeTrackTimelineOffsets();
+    _playbackTime = std::clamp(_playbackTime, 0.0, getMaxTrackDuration());
+    _headingInitialized = false;
+    if (_cameraFollowMode != CameraFollowMode::Free) {
+        updateCameraFollow(0.0f);
+    }
+    Refresh(false);
+}
+
+void GLViewport::recomputeTrackTimelineOffsets() {
+    if (_igcTracks.empty()) {
+        _timelineBaseUtcSeconds = 0.0;
+        return;
+    }
+
+    if (_trackSyncMode == TrackSyncMode::RealTime) {
+        double minUtc = _igcTracks.front().startUtcSeconds;
+        for (const auto& t : _igcTracks) {
+            minUtc = std::min(minUtc, t.startUtcSeconds);
+        }
+        _timelineBaseUtcSeconds = minUtc;
+        for (auto& t : _igcTracks) {
+            t.timelineOffsetSeconds = t.startUtcSeconds - minUtc;
+        }
+    } else {
+        _timelineBaseUtcSeconds = 0.0;
+        for (auto& t : _igcTracks) {
+            t.timelineOffsetSeconds = 0.0;
+        }
+    }
+    _renderer.updateTrackTimelineOffsets(_igcTracks);
 }
 
 void GLViewport::setCameraFollowMode(CameraFollowMode mode) {
@@ -336,7 +391,7 @@ void GLViewport::setFlightHeightRatio(double ratio) {
 
 IgcSample GLViewport::getActiveSample() const {
     if (_activeTrackIndex < _igcTracks.size()) {
-        return _igcTracks[_activeTrackIndex].sampleAtTime(_playbackTime);
+        return _igcTracks[_activeTrackIndex].sampleAtTimeline(_playbackTime);
     }
     return IgcSample{};
 }
@@ -346,7 +401,7 @@ void GLViewport::updateCameraFollow(float dtSeconds) {
         return;
     }
     const IgcTrack& track = _igcTracks[_activeTrackIndex];
-    const IgcSample s = track.sampleAtTime(_playbackTime);
+    const IgcSample s = track.sampleAtTimeline(_playbackTime);
     if (!s.valid) {
         return;
     }
@@ -354,7 +409,7 @@ void GLViewport::updateCameraFollow(float dtSeconds) {
     // Look-Ahead heading + angular-velocity-limited EMA smoothing for Chase & Pilot views
     if (_cameraFollowMode == CameraFollowMode::Chase || _cameraFollowMode == CameraFollowMode::Pilot) {
         const double lookAheadSec = std::clamp(_playbackSpeed * 1.2, 4.0, 45.0);
-        const double targetHdg = track.computeLookAheadHeadingDeg(_playbackTime, lookAheadSec);
+        const double targetHdg = track.computeLookAheadHeadingAtTimeline(_playbackTime, lookAheadSec);
 
         if (!_headingInitialized) {
             _smoothedHeadingDeg = targetHdg;
@@ -622,7 +677,7 @@ void GLViewport::onPaint(wxPaintEvent& /*event*/) {
         if (_cameraFollowMode == CameraFollowMode::Pilot && i == _activeTrackIndex) {
             continue;
         }
-        const IgcSample s = _igcTracks[i].sampleAtTime(_playbackTime);
+        const IgcSample s = _igcTracks[i].sampleAtTimeline(_playbackTime);
         if (s.valid) {
             GliderMarkerPose pose;
             pose.ecef = s.ecef;
