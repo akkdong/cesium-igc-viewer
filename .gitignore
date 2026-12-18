@@ -3,7 +3,6 @@
 
 /cesium-native/
 
-/data/cache/
-/data/imagery/
+
 
 *.hgt.zip
