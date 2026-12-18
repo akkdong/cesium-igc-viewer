@@ -1,34 +1,15 @@
 #include "ui/GLViewport.hpp"
+#include "core/AppPaths.hpp"
 
 #include <CesiumUtility/Math.h>
 #include <glad/glad.h>
 #include <wx/dcclient.h>
-#include <wx/filename.h>
-#include <wx/stdpaths.h>
-#include <wx/utils.h>
 
 #include <algorithm>
 #include <filesystem>
 
 namespace {
 constexpr int kFrameTimerId = 1001;
-
-std::filesystem::path resolveDataRootDir() {
-    const wxFileName exeDir(wxStandardPaths::Get().GetExecutablePath());
-    const std::filesystem::path exePath(exeDir.GetPath().ToStdString());
-    const std::filesystem::path candidates[] = {
-        std::filesystem::path("data"),
-        exePath / "data",
-        exePath.parent_path().parent_path() / "data"
-    };
-    std::error_code ec;
-    for (const auto& c : candidates) {
-        if (std::filesystem::exists(c, ec) && std::filesystem::is_directory(c, ec)) {
-            return std::filesystem::weakly_canonical(c, ec);
-        }
-    }
-    return std::filesystem::absolute("data", ec);
-}
 } // namespace
 
 wxGLAttributes GLViewport::makeDisplayAttributes() {
@@ -45,7 +26,7 @@ wxGLAttributes GLViewport::makeDisplayAttributes() {
 GLViewport::GLViewport(wxWindow* parent)
     : wxGLCanvas(parent, makeDisplayAttributes(), wxID_ANY, wxDefaultPosition, wxDefaultSize, wxFULL_REPAINT_ON_RESIZE),
       _rendererResources(std::make_shared<GLRendererResources>()),
-      _engine(std::make_unique<TerrainEngine>(_rendererResources, resolveDataRootDir())),
+      _engine(std::make_unique<TerrainEngine>(_rendererResources, AppPaths::getDataDir())),
       _frameTimer(this, kFrameTimerId),
       _lastFrameTime(std::chrono::steady_clock::now()) {
     wxGLContextAttrs ctxAttrs;

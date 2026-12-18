@@ -59,6 +59,8 @@ endif()
 
 # Core library (Cesium 3D Tiles streaming, async task pool, globe camera, IGC parser, disk cache, prefetch, settings)
 add_library(terrain_core STATIC
+    src/core/AppPaths.hpp
+    src/core/AppPaths.cpp
     src/core/TaskProcessor.hpp
     src/core/TaskProcessor.cpp
     src/core/GlobeCamera.hpp

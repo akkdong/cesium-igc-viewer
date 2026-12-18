@@ -1,4 +1,5 @@
 #include "ui/MainFrame.hpp"
+#include "core/AppPaths.hpp"
 #include "core/TilePrefetcher.hpp"
 #include "core/ViewerSettings.hpp"
 #include "ui/FlightControlFrame.hpp"
@@ -502,23 +503,8 @@ std::string pathToFileUrl(const std::string& nativePath) {
 }
 
 wxString findLocalKoreaLayerJson() {
-    const wxFileName exeDir(wxStandardPaths::Get().GetExecutablePath());
-    wxArrayString candidates;
-    // Prefer higher-detail MARTINI RTIN terrain (zoom 0..12) if generated, fallback to regular grid terrain
-    candidates.Add("data\\korea-terrain-rtin\\layer.json");
-    candidates.Add(exeDir.GetPath() + "\\data\\korea-terrain-rtin\\layer.json");
-    candidates.Add(exeDir.GetPath() + "\\..\\..\\data\\korea-terrain-rtin\\layer.json");
-    candidates.Add("data\\korea-terrain\\layer.json");
-    candidates.Add(exeDir.GetPath() + "\\data\\korea-terrain\\layer.json");
-    candidates.Add(exeDir.GetPath() + "\\..\\..\\data\\korea-terrain\\layer.json");
-    for (const auto& c : candidates) {
-        wxFileName fn(c);
-        fn.Normalize(wxPATH_NORM_ABSOLUTE | wxPATH_NORM_DOTS);
-        if (fn.FileExists()) {
-            return fn.GetFullPath();
-        }
-    }
-    return wxEmptyString;
+    const std::filesystem::path p = AppPaths::findLocalKoreaLayerJson();
+    return p.empty() ? wxString() : wxString::FromUTF8(p.string());
 }
 
 } // namespace
@@ -966,21 +952,7 @@ void MainFrame::syncTrackUi() {
 }
 
 void MainFrame::onOpenIgcFile(wxCommandEvent& /*event*/) {
-    wxString defaultDir;
-    const wxFileName exeDir(wxStandardPaths::Get().GetExecutablePath());
-    wxArrayString candidates;
-    candidates.Add("data\\example");
-    candidates.Add(exeDir.GetPath() + "\\data\\example");
-    candidates.Add(exeDir.GetPath() + "\\..\\..\\data\\example");
-    candidates.Add("data");
-    candidates.Add(exeDir.GetPath() + "\\data");
-    candidates.Add(exeDir.GetPath() + "\\..\\..\\data");
-    for (const auto& dir : candidates) {
-        if (wxDirExists(dir)) {
-            defaultDir = dir;
-            break;
-        }
-    }
+    const wxString defaultDir = wxString::FromUTF8(AppPaths::getIgcBrowseDir().string());
 
     wxFileDialog dlg(
         this,
@@ -1001,21 +973,7 @@ void MainFrame::onOpenIgcFile(wxCommandEvent& /*event*/) {
 }
 
 void MainFrame::onAddIgcFile(wxCommandEvent& /*event*/) {
-    wxString defaultDir;
-    const wxFileName exeDir(wxStandardPaths::Get().GetExecutablePath());
-    wxArrayString candidates;
-    candidates.Add("data\\example");
-    candidates.Add(exeDir.GetPath() + "\\data\\example");
-    candidates.Add(exeDir.GetPath() + "\\..\\..\\data\\example");
-    candidates.Add("data");
-    candidates.Add(exeDir.GetPath() + "\\data");
-    candidates.Add(exeDir.GetPath() + "\\..\\..\\data");
-    for (const auto& dir : candidates) {
-        if (wxDirExists(dir)) {
-            defaultDir = dir;
-            break;
-        }
-    }
+    const wxString defaultDir = wxString::FromUTF8(AppPaths::getIgcBrowseDir().string());
 
     wxFileDialog dlg(
         this,
@@ -1064,7 +1022,7 @@ void MainFrame::onToggleProfilePanel(wxCommandEvent& event) {
 void MainFrame::onPrefetchTiles(wxCommandEvent& /*event*/) {
     PrefetchTilesDialog dlg(
         this,
-        _viewport->getOsmImageryDir(),
+        AppPaths::getImageryDir().string(),
         _viewport->getIgcTracks(),
         _viewport->getCamera());
     dlg.ShowModal();
@@ -1094,12 +1052,10 @@ void MainFrame::onToggleRecord(wxCommandEvent& /*event*/) {
         return;
     }
 
-    // Build timestamped filename in data/ folder: capture_YYYYMMDD_HHMMSS.mp4
+    // Build timestamped filename in resolved data/ folder: capture_YYYYMMDD_HHMMSS.mp4
     const wxDateTime now = wxDateTime::Now();
     const wxString fileName = now.Format("capture_%Y%m%d_%H%M%S.mp4");
-    const std::filesystem::path dataDir =
-        std::filesystem::path(_viewport->getOsmImageryDir()).parent_path();
-    const std::filesystem::path outPath = dataDir / fileName.ToStdString();
+    const std::filesystem::path outPath = AppPaths::getDataDir() / fileName.ToStdString();
 
     std::string err;
     if (!_viewport->startRecording(outPath, err, 30)) {
@@ -1141,8 +1097,7 @@ void MainFrame::onClose(wxCloseEvent& event) {
 }
 
 void MainFrame::loadAndApplySettings() {
-    const std::filesystem::path settingsPath =
-        std::filesystem::path(_viewport->getOsmImageryDir()).parent_path() / "viewer_settings.json";
+    const std::filesystem::path settingsPath = AppPaths::getSettingsPath();
 
     ViewerSettings s;
     const bool loaded = loadViewerSettings(settingsPath, s);
@@ -1312,8 +1267,7 @@ void MainFrame::saveCurrentSettings() {
     }
     s.ionAccessToken = _lastIonToken.ToStdString();
 
-    const std::filesystem::path settingsPath =
-        std::filesystem::path(_viewport->getOsmImageryDir()).parent_path() / "viewer_settings.json";
+    const std::filesystem::path settingsPath = AppPaths::getSettingsPath();
     saveViewerSettings(settingsPath, s);
 }
 
