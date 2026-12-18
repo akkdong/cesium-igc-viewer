@@ -7,6 +7,10 @@ if(NOT EXISTS "${SEARCH_DIR}")
     return()
 endif()
 
+if(POLICY CMP0207)
+  cmake_policy(SET CMP0207 NEW)
+endif()
+
 file(GET_RUNTIME_DEPENDENCIES
     EXECUTABLES "${TARGET_EXE}"
     RESOLVED_DEPENDENCIES_VAR _resolved
